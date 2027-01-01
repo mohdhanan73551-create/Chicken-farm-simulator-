@@ -1,0 +1,25 @@
+{
+  "name": "Chicken Farm Simulator 3D",
+  "short_name": "Chicken Farm",
+  "description": "First-person 3D chicken farm simulator. Raise hens, buy roosters and sell eggs.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#183426",
+  "theme_color": "#183426",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

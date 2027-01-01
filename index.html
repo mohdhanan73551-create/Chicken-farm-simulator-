@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Chicken Farm Simulator 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#18251d;font-family:system-ui,Arial;color:#fff;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+.panel{background:#14251ddd;border:1px solid #ffffff2b;border-radius:13px;padding:9px 12px;box-shadow:0 5px 18px #0005}
+#top{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:7px;justify-content:space-between;align-items:flex-start}
+.stat{font-size:12px;font-weight:700;white-space:nowrap}.stat b{color:#ffe18a;font-size:15px}
+#hint{position:absolute;top:65px;left:50%;transform:translateX(-50%);font-size:12px;text-align:center;max-width:80%;opacity:.9}
+#cross{position:absolute;left:50%;top:50%;width:8px;height:8px;border:1.5px solid #fff;border-radius:50%;transform:translate(-50%,-50%);opacity:.8}
+#actions{position:absolute;right:12px;bottom:18px;display:flex;flex-direction:column;gap:9px;pointer-events:auto}
+button{border:1px solid #ffffff55;background:#183a2beF;color:white;font-weight:750;border-radius:12px;padding:12px 14px;font-size:13px;box-shadow:0 4px 12px #0005}
+button:active{transform:scale(.96);background:#2b6844}
+#move{position:absolute;left:18px;bottom:24px;width:126px;height:126px;border-radius:50%;background:#ffffff22;border:2px solid #ffffff55;pointer-events:auto}
+#stick{position:absolute;left:38px;top:38px;width:48px;height:48px;border-radius:50%;background:#ffffffaa;border:2px solid #fff}
+#menu{position:fixed;display:none;inset:0;background:#07130dcc;z-index:5;align-items:center;justify-content:center;padding:18px}
+#sheet{width:min(420px,100%);max-height:85vh;overflow:auto;background:#183426;border:1px solid #ffffff44;border-radius:18px;padding:18px;box-shadow:0 15px 50px #0009}
+h2{margin:0 0 8px;font-size:21px}p{color:#d5e6d8;font-size:13px;line-height:1.45}
+.shoprow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #ffffff20;font-size:13px}
+.shoprow button{padding:9px 11px;min-width:92px}
+#close{float:right;background:#6b342e}
+#toast{position:absolute;left:50%;bottom:160px;transform:translateX(-50%);background:#111d;padding:10px 15px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .2s}
+@media(min-width:800px){#move{display:none}#hint{top:75px}}
+</style><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#183426"></head>
+<body><div id="game"></div><div id="hud">
+<div id="top"><div class="panel stat">💰 Cash: <b id="cash">₹500</b></div><div class="panel stat">🐔 Hens: <b id="hens">2</b> · 🐓 Roosters: <b id="roosters">1</b></div><div class="panel stat">🥚 Eggs: <b id="eggs">0</b></div></div>
+<div id="hint" class="panel">Explore your farm · Walk near the coop to collect eggs</div><div id="cross"></div>
+<div id="move"><div id="stick"></div></div>
+<div id="actions"><button id="collect">🥚 Collect</button><button id="market">🛒 Farm shop</button><button id="sell">💵 Sell eggs</button><button id="feed">🌾 Feed hens</button></div><div id="toast"></div></div>
+<div id="menu"><div id="sheet"><button id="close">Close ✕</button><h2>Farm Shop</h2><p>Buy birds to grow your flock, or buy eggs to incubate. Birds lay eggs over time when fed.</p>
+<div class="shoprow"><span>🐓 Rooster<br><small>Helps your flock breed · ₹250</small></span><button data-buy="rooster">Buy ₹250</button></div>
+<div class="shoprow"><span>🐔 Hen<br><small>Lays eggs · ₹150</small></span><button data-buy="hen">Buy ₹150</button></div>
+<div class="shoprow"><span>🥚 Hatching egg<br><small>Hatches into a hen · ₹80</small></span><button data-buy="egg">Buy ₹80</button></div>
+<div class="shoprow"><span>🧺 Egg basket<br><small>Sell each egg for ₹20</small></span><b>₹20 / egg</b></div>
+<p id="incubator">Incubator: 0 eggs</p></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9cc9df);scene.fog=new THREE.Fog(0x9cc9df,35,100);
+const camera=new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.1,180);camera.position.set(0,2.0,7);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.querySelector('#game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xe8f5ff,0x53613a,2.0));const sun=new THREE.DirectionalLight(0xfff1d6,2.8);sun.position.set(-12,22,9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const loader=new GLTFLoader();let farm,chickenAsset;let loaded=0;
+function normalize(obj,target){const box=new THREE.Box3().setFromObject(obj),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());const scale=target/Math.max(size.x,size.y,size.z);obj.scale.setScalar(scale);obj.position.sub(center.multiplyScalar(scale));return obj;}
+loader.load('./farm.glb',g=>{farm=g.scene;farm.scale.setScalar(1);farm.position.set(0,0,0);farm.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(farm);loaded++;},undefined,e=>toast('Farm model failed to load'));
+loader.load('./chickens.glb',g=>{chickenAsset=g.scene;loaded++;},undefined,e=>toast('Chicken model failed to load'));
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(180,180),new THREE.MeshStandardMaterial({color:0x678b4b,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-2.55;floor.receiveShadow=true;scene.add(floor);
+const flock=[];let cash=500,eggs=0,hens=2,roosters=1,feed=5,incubator=0,lastLay=Date.now();
+function makeBird(type,x,z){let obj;if(chickenAsset){obj=chickenAsset.clone(true);normalize(obj,type==='rooster'?1.5:1.25);obj.position.set(x,-1.6,z);obj.rotation.y=Math.random()*6.28;scene.add(obj)}else{obj=new THREE.Group();let body=new THREE.Mesh(new THREE.SphereGeometry(.45,16,12),new THREE.MeshStandardMaterial({color:type==='rooster'?0x9b3426:0xe9dfbd}));body.position.y=.4;obj.add(body);obj.position.set(x,-2,z);scene.add(obj)}flock.push({obj,type,phase:Math.random()*6});}
+function seed(){for(let i=0;i<3;i++)makeBird(i===0?'rooster':'hen',-2+i*1.7,-1.5+(i%2)*2)}
+const player={yaw:0,pitch:0,moveX:0,moveY:0};let keys={};
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='e')collectEggs()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+renderer.domElement.addEventListener('click',()=>{if(innerWidth>800)renderer.domElement.requestPointerLock?.()});
+addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){player.yaw-=e.movementX*.002;player.pitch-=e.movementY*.002;player.pitch=Math.max(-1.1,Math.min(1.1,player.pitch))}});
+let dragging=false,lastX=0,lastY=0;renderer.domElement.addEventListener('touchstart',e=>{if(e.touches.length){dragging=true;lastX=e.touches[0].clientX;lastY=e.touches[0].clientY}},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{if(dragging&&e.touches.length){let t=e.touches[0];player.yaw-=(t.clientX-lastX)*.005;player.pitch-=(t.clientY-lastY)*.004;player.pitch=Math.max(-1,Math.min(1,player.pitch));lastX=t.clientX;lastY=t.clientY}},{passive:true});renderer.domElement.addEventListener('touchend',()=>dragging=false);
+const move=document.querySelector('#move'),stick=document.querySelector('#stick');let joy=false;
+move.addEventListener('pointerdown',e=>{joy=true;move.setPointerCapture(e.pointerId);joyMove(e)});move.addEventListener('pointermove',e=>{if(joy)joyMove(e)});move.addEventListener('pointerup',()=>{joy=false;player.moveX=player.moveY=0;stick.style.transform='translate(0,0)'});
+function joyMove(e){let r=move.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.hypot(dx,dy),m=Math.min(34,len);if(len){player.moveX=dx/len*m/34;player.moveY=dy/len*m/34}stick.style.transform=`translate(${player.moveX*34}px,${player.moveY*34}px)`}
+function toast(s){let t=document.querySelector('#toast');t.textContent=s;t.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.opacity=0,2200)}
+function ui(){cashEl.textContent='₹'+cash;eggsEl.textContent=eggs;hensEl.textContent=hens;roostersEl.textContent=roosters}
+const cashEl=document.querySelector('#cash'),eggsEl=document.querySelector('#eggs'),hensEl=document.querySelector('#hens'),roostersEl=document.querySelector('#roosters');
+function collectEggs(){if(eggs===0){toast('No eggs ready yet. Feed your hens and wait.');return}toast(`Collected ${eggs} egg(s)!`);ui()}
+document.querySelector('#collect').onclick=collectEggs;
+document.querySelector('#sell').onclick=()=>{if(!eggs){toast('You have no eggs to sell.');return}let earned=eggs*20;cash+=earned;toast(`Sold ${eggs} eggs for ₹${earned}!`);eggs=0;ui()};
+document.querySelector('#feed').onclick=()=>{if(feed<=0){toast('Buy more feed at the farm shop (coming soon).');return}feed--;toast('Hens fed! They will lay eggs faster.');lastLay-=45000;};
+const menu=document.querySelector('#menu');document.querySelector('#market').onclick=()=>menu.style.display='flex';document.querySelector('#close').onclick=()=>menu.style.display='none';
+document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{let type=b.dataset.buy,price=type==='rooster'?250:type==='hen'?150:80;if(cash<price){toast('Not enough cash! Sell eggs first.');return}cash-=price;if(type==='rooster'){roosters++;makeBird('rooster',Math.random()*4-2,Math.random()*4-2)}else if(type==='hen'){hens++;makeBird('hen',Math.random()*4-2,Math.random()*4-2)}else{incubator++;document.querySelector('#incubator').textContent='Incubator: '+incubator+' egg(s) · hatch in 30 seconds';setTimeout(()=>{if(incubator>0){incubator--;hens++;makeBird('hen',Math.random()*4-2,Math.random()*4-2);document.querySelector('#incubator').textContent='Incubator: '+incubator+' egg(s)';toast('A chick hatched!')}} ,30000)}ui();toast('Purchase successful!')});
+function animate(){requestAnimationFrame(animate);let fwd=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-player.moveY,side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+player.moveX;let speed=.095;camera.position.x+=(-Math.sin(player.yaw)*fwd+Math.cos(player.yaw)*side)*speed;camera.position.z+=(-Math.cos(player.yaw)*fwd-Math.sin(player.yaw)*side)*speed;camera.position.x=Math.max(-15,Math.min(15,camera.position.x));camera.position.z=Math.max(-15,Math.min(15,camera.position.z));camera.position.y=1.65;camera.rotation.order='YXZ';camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
+flock.forEach((b,i)=>{b.phase+=.018;b.obj.position.x+=Math.sin(b.phase)*.002;b.obj.position.z+=Math.cos(b.phase)*.002;b.obj.rotation.y+=Math.sin(b.phase)*.0008});
+if(Date.now()-lastLay>45000&&hens>0){eggs+=Math.max(1,Math.floor(hens/2));lastLay=Date.now();ui();toast('Fresh eggs are ready near the coop!')}
+renderer.render(scene,camera)}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+seed();ui();animate();
+</script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script></body></html>
